@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeadPoseFormer: head-pose prediction 200 ms ahead for XR</title>
+<meta name="description" content="HeadPoseFormer is a 122k-parameter transformer that predicts where an XR user's head will point 200 ms ahead. Second overall and joint first for innovation in the 9th ABC Challenge.">
+<meta property="og:title" content="HeadPoseFormer">
+<meta property="og:description" content="A compact motion-token transformer that forecasts XR head pose 200 ms ahead, running live in your browser.">
+<meta property="og:image" content="https://headposeformer.github.io/assets/img/social_preview.png">
+<meta property="og:url" content="https://headposeformer.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="modulepreload" href="assets/vendor/three.module.min.js">
+<link rel="preload" href="assets/model/weights.bin" as="fetch" crossorigin>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="wordmark" href="#top" aria-label="HeadPoseFormer, back to top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 16 L28 9" stroke="#d64541" stroke-width="2.6" stroke-linecap="round"/><circle cx="28" cy="9" r="2.6" fill="#d64541"/></svg>
+    HeadPoseFormer
+  </a>
+  <nav aria-label="Sections">
+    <a href="#latency">Why</a>
+    <a href="#model">How</a>
+    <a href="#results">Results</a>
+    <a href="#data">Data</a>
+    <a href="#cite">Cite</a>
+    <a class="nav-code" href="https://github.com/HeadPoseFormer/HeadPoseFormer">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      Code
+    </a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="hero-text">
+    <p class="venue">International Journal of Activity and Behavior Computing, 2026</p>
+    <h1>HeadPoseFormer</h1>
+    <p class="lede">A transformer small enough for a headset that predicts where your head will point 200&nbsp;ms from now.</p>
+    <p class="authors">
+      <span>Chaitanya Peshin<sup>*</sup></span>
+      <span>Upendra Yanamandra Seetharaman<sup>*</sup></span>
+      <span>Aakash Namboodiri</span>
+      <span>Devansh Jain</span>
+    </p>
+    <p class="affil">Carnegie Mellon University <span class="eq"><sup>*</sup>Equal contribution</span></p>
+    <div class="actions">
+      <a class="btn btn-solid" href="https://github.com/HeadPoseFormer/HeadPoseFormer">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        Code and model
+      </a>
+      <span class="btn btn-quiet is-disabled" aria-disabled="true" title="The paper link will be added on publication">Paper (on publication)</span>
+      <a class="btn btn-quiet" href="#cite">Cite</a>
+    </div>
+    <p class="award"><span class="award-mark" aria-hidden="true"></span>Second overall and joint first for innovation in the 9th ABC Challenge</p>
+  </div>
+
+  <figure class="hero-stage" aria-label="Live demo: a head wearing a headset, with the model's 200 ms forecast">
+    <canvas id="hero-canvas"></canvas>
+    <div class="stage-top">
+      <div class="seg" role="group" aria-label="Motion source">
+        <button type="button" class="seg-btn is-on" data-source="synthetic" aria-pressed="true">Watch</button>
+        <button type="button" class="seg-btn" data-source="pointer" aria-pressed="false">Steer it yourself</button>
+      </div>
+      <label class="check"><input type="checkbox" id="hero-cv" checked> Show constant velocity</label>
+    </div>
+    <div class="steer-hint" id="steer-hint" hidden>Move your pointer over the scene. The head follows; the red marker is where the model expects it in 200&nbsp;ms.</div>
+    <figcaption class="stage-legend">
+      <ul class="legend">
+        <li><i class="k-past"></i>Last 0.6 s</li>
+        <li class="lg-truth"><i class="k-truth"></i>What really happens next</li>
+        <li><i class="k-hpf"></i>HeadPoseFormer, 200 ms ahead</li>
+        <li class="lg-cv"><i class="k-cv"></i>Constant velocity</li>
+      </ul>
+      <div class="live">
+        <p id="hero-error">Measuring error at 200 ms…</p>
+        <p id="hero-timing" class="dim">Loading the model…</p>
+      </div>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="band" id="latency" aria-labelledby="latency-h">
+  <div class="wrap two">
+    <div class="copy">
+      <h2 id="latency-h">Every frame arrives late</h2>
+      <p>Between a head movement and the light it should change, a headset spends tens of milliseconds tracking, rendering and scanning out the display. If the frame is drawn for where the head <em>was</em>, the virtual world swims as the head turns.</p>
+      <p>The fix is to draw each frame for where the head <em>will be</em> when the light leaves the display. That makes head-pose prediction part of every XR frame, and it has to run in a fraction of a millisecond on the headset's own chip.</p>
+      <p class="how">The rings are fixed in the world. The dots are where the headset drew them. Drag the latency and switch the predictor.</p>
+    </div>
+    <div class="viewer">
+      <div class="lens">
+        <canvas id="latency-canvas" aria-label="View through a headset: world-fixed rings and the dots the headset drew for them"></canvas>
+        <p class="lens-readout" id="latency-readout" aria-live="polite"></p>
+      </div>
+      <div class="controls">
+        <label class="slider">
+          <span>Latency <output id="latency-value">100 ms</output></span>
+          <input type="range" id="latency-range" min="0" max="200" step="10" value="100">
+        </label>
+        <div class="seg" role="group" aria-label="Predictor">
+          <button type="button" class="seg-btn" data-pred="none" aria-pressed="false">No prediction</button>
+          <button type="button" class="seg-btn" data-pred="cv" aria-pressed="false">Constant velocity</button>
+          <button type="button" class="seg-btn is-on" data-pred="hpf" aria-pressed="true">HeadPoseFormer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band band-model" id="model" aria-labelledby="model-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="model-h">Inside the forecast</h2>
+      <p>The panel shows the model's own numbers for the motion playing in the scene at the top of the page, recomputed for every frame.</p>
+    </div>
+    <div class="scrolly">
+      <div class="scrolly-stage">
+        <div class="panel">
+          <canvas id="inside-canvas" aria-label="Live view of the model's internal values for the current step"></canvas>
+          <p class="panel-caption" id="inside-caption"></p>
+        </div>
+      </div>
+      <ol class="steps">
+        <li class="step" data-step="0">
+          <h3>Read the last second</h3>
+          <p>The challenge provides 400 orientations: four seconds at 100&nbsp;Hz, as quaternions. HeadPoseFormer reads only the newest 100, which keeps attention cheap.</p>
+        </li>
+        <li class="step" data-step="1">
+          <h3>Describe motion, not direction</h3>
+          <p>Each 10&nbsp;ms step becomes ten numbers that stay the same when the user turns to face another way: angular velocity in the head's frame, tilt against gravity, speed and angular acceleration. In the 200-sample variant these features cut error by 11.1% compared with raw quaternions.</p>
+        </li>
+        <li class="step" data-step="2">
+          <h3>Group the steps into 50 ms tokens</h3>
+          <p>A strided convolution turns every five steps into one token of 64 numbers. That gives 19 motion tokens, plus a readout token built from the newest step.</p>
+        </li>
+        <li class="step" data-step="3">
+          <h3>Let the newest moment look back</h3>
+          <p>Three transformer blocks with four attention heads each mix the 20 tokens. The bars show how much the readout token draws on each 50&nbsp;ms of history, right now.</p>
+        </li>
+        <li class="step" data-step="4">
+          <h3>Start from momentum, then correct it</h3>
+          <p>The head of the network does not predict poses from scratch. It extrapolates the current angular velocity with 20 learned gains, then adds a small learned correction for each future step. The output is 20 orientations, 10&nbsp;ms apart.</p>
+        </li>
+      </ol>
+    </div>
+    <figure class="arch">
+      <img src="assets/img/architecture.png" width="1223" height="1039" loading="lazy" alt="HeadPoseFormer architecture: head-pose context, feature extraction, Conv1d patch embedding and readout token, three transformer blocks, forecast head and velocity prior, pose forecast.">
+      <figcaption>The architecture as drawn in the paper. Every block in it runs in this page.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="results" aria-labelledby="results-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="results-h">Accurate, small and fast</h2>
+      <p>Every model is scored through its exported ONNX graph on the same 46,474 windows from 1,330 test users, none of whom was used for training or model selection. Error is the challenge metric: the mean angle between the predicted and true orientation 200&nbsp;ms ahead.</p>
+    </div>
+
+    <div class="chart-block">
+      <div class="chart-head">
+        <h3>Error against cost</h3>
+        <div class="seg seg-small" role="group" aria-label="Cost measure">
+          <button type="button" class="seg-btn is-on" data-x="ms" aria-pressed="true">Latency</button>
+          <button type="button" class="seg-btn" data-x="macs" aria-pressed="false">Compute</button>
+          <button type="button" class="seg-btn" data-x="params" aria-pressed="false">Parameters</button>
+        </div>
+      </div>
+      <div class="chart" id="chart-scatter"></div>
+      <p class="note">Lower and further left is better. Latency is the median ONNX Runtime call on one desktop CPU thread. The large transformer is 0.10° more accurate but needs 11× the parameters, 35.5× the compute and 8.6× the latency.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-block">
+        <h3>Error grows with the horizon</h3>
+        <div class="chart" id="chart-horizon"></div>
+        <p class="note">Mean error at each of the 20 predicted steps. At 100&nbsp;ms HeadPoseFormer is already 0.53° better than damped velocity.</p>
+      </div>
+      <div class="chart-block">
+        <h3>The faster the head, the bigger the gain</h3>
+        <div class="chart" id="chart-regime"></div>
+        <p class="note">Windows grouped by head speed. Against damped velocity the error falls by 9%, 14%, 24% and 35%. Fast turns remain the hardest case.</p>
+      </div>
+    </div>
+
+    <details class="table-wrap">
+      <summary>All numbers</summary>
+      <div class="table-scroll"><table id="results-table"></table></div>
+      <p class="note">From <a href="https://github.com/HeadPoseFormer/HeadPoseFormer/tree/main/results/comparison">results/comparison</a> in the repository, which also holds bootstrap confidence intervals and per-horizon tables.</p>
+    </details>
+  </div>
+</section>
+
+<section class="band band-ink" id="challenge" aria-labelledby="challenge-h">
+  <div class="wrap two">
+    <div class="copy">
+      <h2 id="challenge-h">Then tested where we couldn't see</h2>
+      <p>The organisers ran the submitted model on their own hidden recordings, collected outside BOXRR-23, and timed it on a Qualcomm neural processing unit. It scored within 0.13° of our own test result.</p>
+    </div>
+    <dl class="spec">
+      <div><dt>Error on hidden data</dt><dd>4.65°</dd></div>
+      <div><dt>Time per window on the NPU</dt><dd>1.2 ms</dd></div>
+      <div><dt>Overall ranking</dt><dd>2nd</dd></div>
+      <div><dt>Innovation ranking</dt><dd>Joint 1st</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band" id="data" aria-labelledby="data-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="data-h">13,364 players, never mixed</h2>
+      <p>The model learns from BOXRR-23, a public collection of Beat Saber sessions. We rebuilt the challenge corpus from 105,852 recordings: 4,595 hours of head motion. Every player belongs to exactly one split, chosen by a hash of their ID, so test scores measure users the model has never seen.</p>
+    </div>
+    <div class="dots-block">
+      <canvas id="dots-canvas" aria-label="Each dot is one player, coloured by split"></canvas>
+      <ul class="legend legend-split">
+        <li><i class="k-train"></i>Training <b>10,677</b> players</li>
+        <li><i class="k-val"></i>Validation <b>1,357</b></li>
+        <li><i class="k-test"></i>Test <b>1,330</b>, giving 46,474 windows</li>
+      </ul>
+      <p class="note">One dot per player. Limits: the data contain only Beat Saber, and account-based splits cannot rule out one person holding several accounts.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band band-team" id="team" aria-labelledby="team-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="team-h">Team HeadVane</h2>
+      <p>Four students at Carnegie Mellon University.</p>
+    </div>
+    <ul class="people">
+      <li><span class="mono-av" aria-hidden="true">CP</span><span class="pname">Chaitanya Peshin<sup>*</sup></span></li>
+      <li><span class="mono-av" aria-hidden="true">UY</span><span class="pname">Upendra Yanamandra Seetharaman<sup>*</sup></span></li>
+      <li><span class="mono-av" aria-hidden="true">AN</span><span class="pname">Aakash Namboodiri</span></li>
+      <li><span class="mono-av" aria-hidden="true">DJ</span><span class="pname">Devansh Jain</span></li>
+    </ul>
+    <p class="note"><sup>*</sup>Equal contribution.</p>
+  </div>
+</section>
+
+<section class="band" id="cite" aria-labelledby="cite-h">
+  <div class="wrap two two-cite">
+    <div class="copy">
+      <h2 id="cite-h">Cite</h2>
+      <p>The paper appears in the International Journal of Activity and Behavior Computing as part of the 9th ABC Challenge. Links to the paper will be added here on publication.</p>
+      <ul class="links">
+        <li><a href="https://github.com/HeadPoseFormer/HeadPoseFormer">Code, trained model and result tables</a></li>
+        <li><a href="https://github.com/HeadPoseFormer/HeadPoseFormer/blob/main/model/MODEL_CARD.md">Model card</a></li>
+        <li><a href="https://github.com/HeadPoseFormer/HeadPoseFormer/blob/main/docs/REPRODUCE.md">How to reproduce the paper</a></li>
+      </ul>
+    </div>
+    <div class="bib">
+      <button type="button" class="copy-btn" id="copy-bib">Copy BibTeX</button>
+<pre id="bibtex"><code>@article{peshin2026headposeformer,
+  title   = {{HeadPoseFormer}: A Compact Motion-Token Transformer
+             for Low-Latency Head-Pose Prediction on {XR} Edge Devices},
+  author  = {Peshin, Chaitanya and Yanamandra Seetharaman, Upendra
+             and Namboodiri, Aakash and Jain, Devansh},
+  journal = {International Journal of Activity and Behavior Computing},
+  year    = {2026},
+  note    = {9th ABC Challenge}
+}</code></pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <p>Data: BOXRR-23 (Nair et al., IEEE TVCG 2024), CC BY-NC-SA 4.0 with an ethical data use agreement; not redistributed here. Rendering: three.js (MIT). Type: Bricolage Grotesque and Source Serif 4 (SIL OFL).</p>
+    <p>Code MIT, trained weights CC BY-NC-SA 4.0. The demos on this page run the released checkpoint in your browser on synthetic or pointer-driven motion; no data leave your device.</p>
+  </div>
+</footer>
+
+<script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
