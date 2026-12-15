@@ -13,6 +13,14 @@
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("hpf-theme"); } catch (e) {}
+    document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  })();
+</script>
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="assets/css/site.css">
 <link rel="modulepreload" href="assets/vendor/three.module.min.js">
 <link rel="preload" href="assets/model/weights.bin" as="fetch" crossorigin>
@@ -31,6 +39,10 @@
     <a href="#results">Results</a>
     <a href="#data">Data</a>
     <a href="#cite">Cite</a>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.5 8.5 0 0 1 9.4 3.3a.6.6 0 0 0-.8-.7 9.7 9.7 0 1 0 12.8 12.8.6.6 0 0 0-.7-.8Z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></g></svg>
+    </button>
     <a class="nav-code" href="https://github.com/HeadPoseFormer/HeadPoseFormer">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       Code
@@ -88,21 +100,24 @@
 </section>
 
 <section class="band" id="latency" aria-labelledby="latency-h">
-  <div class="wrap two">
-    <div class="copy">
+  <div class="wrap">
+    <div class="section-head section-head-wide">
       <h2 id="latency-h">Every frame arrives late</h2>
-      <p>Between a head movement and the light it should change, a headset spends tens of milliseconds tracking, rendering and scanning out the display. If the frame is drawn for where the head <em>was</em>, the virtual world swims as the head turns.</p>
-      <p>The fix is to draw each frame for where the head <em>will be</em> when the light leaves the display. That makes head-pose prediction part of every XR frame, and it has to run in a fraction of a millisecond on the headset's own chip.</p>
-      <p class="how">The rings are fixed in the world. The dots are where the headset drew them. Drag the latency and switch the predictor.</p>
+      <div class="cols">
+        <p>Between a head movement and the light it should change, a headset spends tens of milliseconds tracking, rendering and scanning out the display. If each frame is drawn for where the head <em>was</em>, the virtual world swims as the head turns.</p>
+        <p>The fix is to draw each frame for where the head <em>will be</em> when its light leaves the display. That makes head-pose prediction part of every XR frame, and it has to run in a fraction of a millisecond on the headset's own chip.</p>
+      </div>
     </div>
     <div class="viewer">
       <div class="lens">
         <canvas id="latency-canvas" aria-label="View through a headset: world-fixed rings and the dots the headset drew for them"></canvas>
+        <p class="lens-tag">The rings are fixed in the world. The dots are where the headset drew them.</p>
         <p class="lens-readout" id="latency-readout" aria-live="polite"></p>
+        <div class="lens-bars" id="latency-bars" aria-hidden="true"></div>
       </div>
       <div class="controls">
         <label class="slider">
-          <span>Latency <output id="latency-value">100 ms</output></span>
+          <span>Latency to hide <output id="latency-value">100 ms</output></span>
           <input type="range" id="latency-range" min="0" max="200" step="10" value="100">
         </label>
         <div class="seg" role="group" aria-label="Predictor">
@@ -115,45 +130,137 @@
   </div>
 </section>
 
-<section class="band band-model" id="model" aria-labelledby="model-h">
+<section class="band band-method" id="model" aria-labelledby="model-h">
   <div class="wrap">
-    <div class="section-head">
-      <h2 id="model-h">Inside the forecast</h2>
-      <p>The panel shows the model's own numbers for the motion playing in the scene at the top of the page, recomputed for every frame.</p>
-    </div>
-    <div class="scrolly">
-      <div class="scrolly-stage">
-        <div class="panel">
-          <canvas id="inside-canvas" aria-label="Live view of the model's internal values for the current step"></canvas>
-          <p class="panel-caption" id="inside-caption"></p>
-        </div>
+    <div class="section-head section-head-wide">
+      <h2 id="model-h">How HeadPoseFormer works</h2>
+      <div class="cols">
+        <p>Six steps take the model from raw orientations to a forecast. Every figure in this section is computed live by the released model, from the motion playing at the top of the page.</p>
+        <p>Three ideas carry the design: describe motion in a way that does not depend on where the user faces, compress one second into a handful of tokens, and predict only a correction to what momentum already says.</p>
       </div>
-      <ol class="steps">
-        <li class="step" data-step="0">
-          <h3>Read the last second</h3>
-          <p>The challenge provides 400 orientations: four seconds at 100&nbsp;Hz, as quaternions. HeadPoseFormer reads only the newest 100, which keeps attention cheap.</p>
-        </li>
-        <li class="step" data-step="1">
-          <h3>Describe motion, not direction</h3>
-          <p>Each 10&nbsp;ms step becomes ten numbers that stay the same when the user turns to face another way: angular velocity in the head's frame, tilt against gravity, speed and angular acceleration. In the 200-sample variant these features cut error by 11.1% compared with raw quaternions.</p>
-        </li>
-        <li class="step" data-step="2">
-          <h3>Group the steps into 50 ms tokens</h3>
-          <p>A strided convolution turns every five steps into one token of 64 numbers. That gives 19 motion tokens, plus a readout token built from the newest step.</p>
-        </li>
-        <li class="step" data-step="3">
-          <h3>Let the newest moment look back</h3>
-          <p>Three transformer blocks with four attention heads each mix the 20 tokens. The bars show how much the readout token draws on each 50&nbsp;ms of history, right now.</p>
-        </li>
-        <li class="step" data-step="4">
-          <h3>Start from momentum, then correct it</h3>
-          <p>The head of the network does not predict poses from scratch. It extrapolates the current angular velocity with 20 learned gains, then adds a small learned correction for each future step. The output is 20 orientations, 10&nbsp;ms apart.</p>
-        </li>
-      </ol>
     </div>
+
+    <article class="chapter" aria-labelledby="ch1">
+      <div class="ch-head">
+        <span class="ch-num" aria-hidden="true">1</span>
+        <h3 id="ch1">The task: four seconds in, 200 ms out</h3>
+      </div>
+      <div class="cols ch-body">
+        <p>A headset reports its orientation 100 times a second as a unit quaternion. The challenge gives a model the last 400 of them, four seconds, and asks for the next 20: one every 10&nbsp;ms, up to 200&nbsp;ms ahead, for users the model has never seen. The score is the angle between the predicted and the true orientation 200&nbsp;ms ahead, averaged over every window.</p>
+        <p>HeadPoseFormer keeps only the newest 100 samples. A variant that reads 200 samples through four blocks lowers the error from 4.52° to 4.47°, but needs 2.8 times the compute, so the submitted model stays with one second.</p>
+      </div>
+      <figure class="fig">
+        <canvas id="fig-task" class="fig-canvas" aria-label="Timeline of the last four seconds of head orientation and the 200 ms forecast"></canvas>
+        <figcaption>The four quaternion components over time. The last second is the model's input; the final 200&nbsp;ms is magnified to show the forecast (red) against what really happens (dots). Axis breaks mark the change of scale.</figcaption>
+      </figure>
+    </article>
+
+    <article class="chapter" aria-labelledby="ch2">
+      <div class="ch-head">
+        <span class="ch-num" aria-hidden="true">2</span>
+        <h3 id="ch2">Describe motion, not direction</h3>
+      </div>
+      <div class="cols ch-body">
+        <p>A quaternion records where the user is facing as well as how the head moves. The same nod gives completely different numbers when the player faces north instead of east, so a network fed raw quaternions has to learn every motion again for every heading.</p>
+        <p>HeadPoseFormer describes each 10&nbsp;ms step with ten numbers that ignore heading: angular velocity in the head's own frame (3), the direction of gravity seen from the head, which is tilt (3), speed (1) and angular acceleration (3). In the 200-sample variant this cut the error by 11.1% compared with raw quaternions.</p>
+      </div>
+      <figure class="fig">
+        <div class="fig-tools">
+          <label class="slider slider-inline">
+            <span>Turn the player to face <output id="yaw-value">0°</output></span>
+            <input type="range" id="yaw-range" min="0" max="355" step="5" value="0">
+          </label>
+          <label class="check"><input type="checkbox" id="yaw-spin" checked> Keep turning</label>
+        </div>
+        <canvas id="fig-invariance" class="fig-canvas" aria-label="The same motion seen with different headings: raw quaternions change, the features do not"></canvas>
+        <figcaption id="cap-invariance">The same second of motion, replayed with the player facing another way. The raw quaternions change completely; the ten features do not change at all.</figcaption>
+      </figure>
+    </article>
+
+    <article class="chapter" aria-labelledby="ch3">
+      <div class="ch-head">
+        <span class="ch-num" aria-hidden="true">3</span>
+        <h3 id="ch3">Group the steps into 50 ms tokens</h3>
+      </div>
+      <div class="cols ch-body">
+        <p>The 99 feature steps are normalised and cut into patches of five steps, 50&nbsp;ms each. A convolution with kernel and stride 5 turns each patch into a token of 64 numbers, giving 19 motion tokens for the newest 95 steps. A learned embedding adds to each token how long ago it happened.</p>
+        <p>A twentieth token, the readout, is built from the newest step alone. It will gather the whole history through attention and carry the forecast. Twenty tokens instead of 99 steps makes attention about 25 times cheaper.</p>
+      </div>
+      <figure class="fig">
+        <canvas id="fig-tokens" class="fig-canvas fig-tall" aria-label="Features for 99 steps grouped into 19 patches, each turned into a 64-number token, plus the readout token"></canvas>
+        <figcaption>Top: the ten features for each step, coloured by group. Middle: patches of five steps (the four oldest steps fall outside the last full patch). Bottom: the resulting tokens, 64 numbers each; amber is positive, blue negative.</figcaption>
+      </figure>
+    </article>
+
+    <article class="chapter" aria-labelledby="ch4">
+      <div class="ch-head">
+        <span class="ch-num" aria-hidden="true">4</span>
+        <h3 id="ch4">Let the newest moment look back</h3>
+      </div>
+      <div class="cols ch-body">
+        <p>Three pre-norm transformer blocks mix the 20 tokens, each with four attention heads of width 16 and a feed-forward layer of 128. Attention is written with plain matrix products and a softmax, so the model exports cleanly to ONNX and runs on NPUs without fused attention kernels.</p>
+        <p>Only the readout token's final state is used. The arcs show where it draws its information from at this moment; watch them shift as the head starts and stops turning.</p>
+      </div>
+      <figure class="fig">
+        <div class="fig-tools">
+          <div class="seg seg-small" role="group" aria-label="Attention head">
+            <button type="button" class="seg-btn is-on" data-head="all" aria-pressed="true">All heads</button>
+            <button type="button" class="seg-btn" data-head="0" aria-pressed="false">Head 1</button>
+            <button type="button" class="seg-btn" data-head="1" aria-pressed="false">Head 2</button>
+            <button type="button" class="seg-btn" data-head="2" aria-pressed="false">Head 3</button>
+            <button type="button" class="seg-btn" data-head="3" aria-pressed="false">Head 4</button>
+          </div>
+        </div>
+        <canvas id="fig-attention" class="fig-canvas fig-tall" aria-label="Attention of the readout token over the 19 motion tokens in each of the three blocks"></canvas>
+        <figcaption id="cap-attention">Attention of the readout token in each block. Thicker arcs carry more weight.</figcaption>
+      </figure>
+    </article>
+
+    <article class="chapter" aria-labelledby="ch5">
+      <div class="ch-head">
+        <span class="ch-num" aria-hidden="true">5</span>
+        <h3 id="ch5">Start from momentum, then correct it</h3>
+      </div>
+      <div class="cols ch-body">
+        <p>A head that is turning keeps turning for a moment, so predicting poses from scratch would waste capacity on what physics already knows. HeadPoseFormer extrapolates the latest angular velocity with 20 learned gains and lets the network add only a residual: <span class="formula">q̂<sub>t+h</sub> = q<sub>t</sub> ⊗ Exp(g<sub>h</sub>&thinsp;ω<sub>t</sub> + 0.1&thinsp;c<sub>h</sub>)</span>. The last layer starts at zero, so training begins from the velocity prior.</p>
+        <p>The learned gains tell their own story. They rise over the first 100&nbsp;ms and level off at 0.057&nbsp;s, while constant velocity would use the full 0.2&nbsp;s at 200&nbsp;ms. The model has learned that heads slow down, and leaves the rest to the correction.</p>
+      </div>
+      <figure class="fig fig-split">
+        <div>
+          <canvas id="fig-forecast" class="fig-canvas" aria-label="Velocity prior alone against the corrected forecast and the true path"></canvas>
+          <figcaption id="cap-forecast">Where the head points, in degrees of yaw and pitch around the current direction.</figcaption>
+        </div>
+        <div>
+          <canvas id="fig-gains" class="fig-canvas" aria-label="Learned velocity gains for each horizon compared with constant velocity"></canvas>
+          <figcaption>The 20 learned gains g<sub>h</sub> (red) against constant velocity, which multiplies the angular velocity by the horizon itself (dashed).</figcaption>
+        </div>
+      </figure>
+    </article>
+
+    <article class="chapter" aria-labelledby="ch6">
+      <div class="ch-head">
+        <span class="ch-num" aria-hidden="true">6</span>
+        <h3 id="ch6">Train on some players, test on others</h3>
+      </div>
+      <div class="cols ch-body">
+        <p>Every player goes to exactly one split, chosen by a hash of their ID: 80% training, 10% validation, 10% test. Training draws random windows from training players. The loss is the angle at 200&nbsp;ms plus 0.1 times the mean angle over all 20 steps, computed with atan2 so the gradient stays finite near zero.</p>
+        <p>The optimiser is AdamW (learning rate 10<sup>−3</sup>, weight decay 10<sup>−4</sup>) with a one-cycle schedule, batch 256 and gradient clipping, for up to 40,000 steps with early stopping on validation error. The best checkpoint is exported as one stateless ONNX graph and scored once on the test players.</p>
+      </div>
+      <figure class="fig">
+        <ol class="flow" aria-label="Training and evaluation pipeline">
+          <li><b>13,364 players</b><span>split by a hash of the player ID, 80 / 10 / 10</span></li>
+          <li><b>Random windows</b><span>100 orientations in, 20 out, from training players</span></li>
+          <li><b>Angle loss</b><span>θ<sub>200 ms</sub> + 0.1 × mean θ over 20 steps</span></li>
+          <li><b>Early stopping</b><span>validation error checked every 1,000 steps</span></li>
+          <li><b>ONNX export</b><span>one stateless graph, opset 17, 122k parameters</span></li>
+          <li class="flow-out"><b>4.52° on test players</b><span>4.65° on the organisers' hidden data, 1.2&nbsp;ms on a Qualcomm NPU</span></li>
+        </ol>
+      </figure>
+    </article>
+
     <figure class="arch">
-      <img src="assets/img/architecture.png" width="1223" height="1039" loading="lazy" alt="HeadPoseFormer architecture: head-pose context, feature extraction, Conv1d patch embedding and readout token, three transformer blocks, forecast head and velocity prior, pose forecast.">
-      <figcaption>The architecture as drawn in the paper. Every block in it runs in this page.</figcaption>
+      <div class="arch-card"><img src="assets/img/architecture.png" width="1223" height="1039" loading="lazy" alt="HeadPoseFormer architecture: head-pose context, feature extraction, Conv1d patch embedding and readout token, three transformer blocks, forecast head and velocity prior, pose forecast."></div>
+      <figcaption>The whole architecture as drawn in the paper. Every block in it runs in this page.</figcaption>
     </figure>
   </div>
 </section>
@@ -178,7 +285,7 @@
       <p class="note">Lower and further left is better. Latency is the median ONNX Runtime call on one desktop CPU thread. The large transformer is 0.10° more accurate but needs 11× the parameters, 35.5× the compute and 8.6× the latency.</p>
     </div>
 
-    <div class="grid-2">
+    <div class="chart-stack">
       <div class="chart-block">
         <h3>Error grows with the horizon</h3>
         <div class="chart" id="chart-horizon"></div>

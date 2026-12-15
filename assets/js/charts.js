@@ -1,7 +1,13 @@
 // Results charts as SVG, from data.js (generated from results/comparison in the repository).
 import { RESULTS } from "./data.js";
+import { palette } from "./theme.js";
 
-const RED = "#d64541", INK = "#14212d", MUTED = "#566676", GRID = "#d9dfe6", BLUE = "#3b75af", DOT = "#8c9aa8";
+let RED, INK, MUTED, GRID, BLUE, DOT, LIGHT;
+function pal() {
+  const p = palette();
+  RED = p.predict; INK = p.ink; MUTED = p.muted; GRID = p.grid; BLUE = p.cv;
+  DOT = p.dark ? "#7d8fa3" : "#8c9aa8"; LIGHT = p.dark ? "#5d6e80" : "#a3afbb";
+}
 const fmt = (n) => n.toLocaleString("en-US");
 const short = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -33,6 +39,7 @@ const XMEASURE = {
 };
 
 export function scatter(host, measure = "ms") {
+  pal();
   const M = XMEASURE[measure];
   const W = Math.max(340, host.clientWidth || 1000), H = Math.round(Math.max(360, Math.min(470, W * 0.5))), L = 64, R = 24, T = 30, B = 62;
   const lx = (v) => L + ((Math.log(v) - Math.log(M.lo)) / (Math.log(M.hi) - Math.log(M.lo))) * (W - L - R);
@@ -55,11 +62,11 @@ export function scatter(host, measure = "ms") {
   for (const m of models) {
     const x = lx(m[M.key]), y = ly(m.err), hpf = m.name === "HeadPoseFormer", v200 = m.name === "HeadPoseFormer-200";
     const [dx, dy, anchor] = LABELS[m.name] || [10, 4, "start"];
-    const col = hpf ? RED : v200 ? "#e58c88" : DOT;
+    const col = hpf ? RED : v200 ? (palette().dark ? "#b4605a" : "#e58c88") : DOT;
     const tip = `<b>${esc(m.name)}</b><br>${m.err.toFixed(3)}° at 200 ms<br>${fmt(m.params)} parameters, ${short(m.macs)} MACs<br>${m.ms.toFixed(2)} ms per forecast`;
     s += `<g class="pt" tabindex="0" data-x="${x}" data-y="${y}" data-tip="${esc(tip).replace(/"/g, "&quot;")}" aria-label="${esc(m.name)}: ${m.err.toFixed(2)} degrees, ${M.f(m[M.key])}">`;
     if (hpf) s += `<circle cx="${x}" cy="${y}" r="17" fill="${RED}" opacity="0.14"/>`;
-    s += `<circle cx="${x}" cy="${y}" r="${hpf ? 8.5 : 6}" fill="${col}" stroke="#fff" stroke-width="2"/>`;
+    s += `<circle cx="${x}" cy="${y}" r="${hpf ? 8.5 : 6}" fill="${col}" style="stroke: var(--paper)" stroke-width="2"/>`;
     if (!narrow || hpf || m.name.startsWith("Large")) s += `<text x="${x + dx}" y="${y + dy}" text-anchor="${anchor}" font-size="${hpf ? 16 : 13}" font-weight="${hpf ? 700 : 500}" fill="${hpf ? RED : INK}">${esc(narrow && !hpf ? "Large transformer" : m.name)}</text>`;
     s += "</g>";
   }
@@ -78,9 +85,10 @@ function bindTips(host) {
 }
 
 export function horizon(host) {
-  const d = RESULTS.horizon, W = Math.max(330, host.clientWidth || 560), H = 380, L = 44, R = 118, T = 18, B = 48;
+  pal();
+  const d = RESULTS.horizon, W = Math.max(330, host.clientWidth || 560), H = Math.round(Math.max(320, Math.min(440, W * 0.4))), L = 44, R = 118, T = 18, B = 48;
   const series = [
-    ["Constant velocity", BLUE, 2], ["Last orientation", "#a3afbb", 2], ["Damped velocity", INK, 2],
+    ["Constant velocity", BLUE, 2], ["Last orientation", LIGHT, 2], ["Damped velocity", INK, 2],
     ["HeadPoseFormer", RED, 3.5],
   ];
   const lx = (ms) => L + ((ms - 10) / 190) * (W - L - R), ly = (v) => T + (1 - v / 8) * (H - T - B);
@@ -110,22 +118,23 @@ export function horizon(host) {
     const i = Math.max(0, Math.min(19, Math.round(((x - L) / (W - L - R)) * 19)));
     const X = lx(d.ms[i]);
     cur.setAttribute("x1", X); cur.setAttribute("x2", X); cur.setAttribute("opacity", 0.3);
-    const rows = series.slice().reverse().map(([n, c]) => `<span style="color:${c === INK ? "#fff" : c === "#a3afbb" ? "#c9d2db" : c}">${n}</span> ${d[n][i].toFixed(2)}°`).join("<br>");
+    const rows = series.slice().reverse().map(([n, c]) => `<span style="color:${c === INK ? "#fff" : c === LIGHT ? "#c9d2db" : c}">${n}</span> ${d[n][i].toFixed(2)}°`).join("<br>");
     showTip(host, svg, X, ly(d["Constant velocity"][i]) - 4, `<b>${d.ms[i]} ms ahead</b><br>${rows}`);
   });
   hit.addEventListener("pointerleave", () => { cur.setAttribute("opacity", 0); hideTip(host); });
 }
 
 export function regime(host) {
+  pal();
   const g = RESULTS.regimes, W = Math.max(330, host.clientWidth || 560), H = 400, L = 44, R = 8, T = 34, B = 74;
-  const ly = (v) => T + (1 - v / 18) * (H - T - B), gw = (W - L - R) / g.length, bw = gw * 0.3;
+  const ly = (v) => T + (1 - v / 18) * (H - T - B), gw = (W - L - R) / g.length, bw = Math.min(gw * 0.3, 74);
   const labels = ["Still", "Slow", "Moving", "Fast"], speeds = ["under 5°/s", "5–50°/s", "50–150°/s", "over 150°/s"];
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Error at 200 ms by head speed, damped velocity against HeadPoseFormer">`;
   for (let v = 0; v <= 18; v += 3) s += `<line x1="${L}" x2="${W - R}" y1="${ly(v)}" y2="${ly(v)}" stroke="${GRID}"/><text x="${L - 8}" y="${ly(v) + 4}" text-anchor="end" font-size="13" fill="${MUTED}">${v}°</text>`;
   g.forEach((r, i) => {
     const cx = L + gw * (i + 0.5), imp = Math.round((1 - r.hpf / r.damped) * 100);
     const bar = (x, v, col, name) => `<rect x="${x}" y="${ly(v)}" width="${bw}" height="${ly(0) - ly(v)}" rx="3" fill="${col}"><title>${name}: ${v.toFixed(2)}°</title></rect>`;
-    s += bar(cx - bw - 2, r.damped, "#9aa7b4", "Damped velocity") + bar(cx + 2, r.hpf, RED, "HeadPoseFormer");
+    s += bar(cx - bw - 2, r.damped, (palette().dark ? "#4d5d6e" : "#9aa7b4"), "Damped velocity") + bar(cx + 2, r.hpf, RED, "HeadPoseFormer");
     s += `<text x="${cx - bw / 2 - 2}" y="${ly(r.damped) - 6}" text-anchor="middle" font-size="12.5" fill="${MUTED}">${r.damped.toFixed(1)}</text>`;
     s += `<text x="${cx + bw / 2 + 2}" y="${ly(r.hpf) - 6}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${RED}">${r.hpf.toFixed(1)}</text>`;
     s += `<text x="${cx}" y="${H - B + 22}" text-anchor="middle" font-size="14" font-weight="650" fill="${INK}">${labels[i]}</text>`;
@@ -133,7 +142,7 @@ export function regime(host) {
     s += `<text x="${cx}" y="${H - B + 57}" text-anchor="middle" font-size="12.5" fill="${MUTED}">${r.share}% of windows</text>`;
     s += `<text x="${cx}" y="${T - 18}" text-anchor="middle" font-size="13" font-weight="700" fill="${RED}">−${imp}%</text>`;
   });
-  s += `<g font-size="13"><rect x="${L + 6}" y="${T + 26}" width="12" height="12" rx="2" fill="#9aa7b4"/><text x="${L + 24}" y="${T + 36}" fill="${INK}">Damped velocity</text>`;
+  s += `<g font-size="13"><rect x="${L + 6}" y="${T + 26}" width="12" height="12" rx="2" fill="${palette().dark ? "#4d5d6e" : "#9aa7b4"}"/><text x="${L + 24}" y="${T + 36}" fill="${INK}">Damped velocity</text>`;
   s += `<rect x="${L + 6}" y="${T + 46}" width="12" height="12" rx="2" fill="${RED}"/><text x="${L + 24}" y="${T + 56}" fill="${INK}">HeadPoseFormer</text></g></svg>`;
   host.innerHTML = s;
 }

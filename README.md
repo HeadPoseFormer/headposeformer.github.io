@@ -6,7 +6,7 @@ Code, model and results: <https://github.com/HeadPoseFormer/HeadPoseFormer>.
 
 The page runs the released HeadPoseFormer checkpoint **in the visitor's browser**: `assets/js/model.js` is a
 plain-JavaScript port of the model (no WebAssembly, no server) that matches the ONNX graph to within 0.00002°.
-It drives the 3D demo, the latency viewer and the "Inside the forecast" panel on synthetic or pointer-driven
+It drives the 3D demo, the latency viewer and the method figures on synthetic or pointer-driven
 head motion. Nothing is sent anywhere.
 
 ## Preview locally
@@ -28,7 +28,8 @@ assets/js/model.js       HeadPoseFormer forward pass in JavaScript (plus constan
 assets/js/motion.js      synthetic head motion and the pointer-driven head
 assets/js/hero.js        3D scene (three.js)
 assets/js/latency.js     "Every frame arrives late" viewer
-assets/js/inside.js      "Inside the forecast" panel
+assets/js/method.js      the six live figures of "How HeadPoseFormer works"
+assets/js/theme.js       light and dark themes (follows the system setting until a visitor chooses)
 assets/js/charts.js      results charts and table
 assets/js/data.js        result numbers, generated from results/comparison/*.csv in the code repository
 assets/model/            the checkpoint as float32 weights (weights.bin) with a manifest (weights.json)

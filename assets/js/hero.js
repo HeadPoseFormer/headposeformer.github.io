@@ -46,6 +46,7 @@ export class HeroScene {
     rim.position.set(3, 2, 4);
     s.add(rim);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.12 }));
+    this.ground = ground; this.hemi = s.children[0];
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -1.95;
     ground.receiveShadow = true;
@@ -102,6 +103,7 @@ export class HeroScene {
     // faint patch of the gaze sphere: lines of equal yaw and pitch
     const g = new THREE.Group();
     const mat = new THREE.LineBasicMaterial({ color: C.grid, transparent: true, opacity: 0.5 });
+    this.gridMat = mat;
     const dir = (yaw, pitch) => {
       const y = (yaw * Math.PI) / 180, p = (pitch * Math.PI) / 180;
       return new THREE.Vector3(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).multiplyScalar(R);
@@ -133,8 +135,62 @@ export class HeroScene {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.135, 48), new THREE.MeshBasicMaterial({ color: C.predict, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
     [this.nowDot, this.predDot, this.cvDot, this.ring].forEach((m) => this.scene.add(m));
     const rayMat = new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: 0.25 });
+    this.rayMat = rayMat;
+    this._frustum();
     this.ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), rayMat);
     this.scene.add(this.ray);
+  }
+
+  _frustum() {
+    // the frame the headset will render for the forecast pose: a translucent pyramid from the visor
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(5 * 3), 3));
+    g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
+    this.frustum = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C.predict, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+    const eg = new THREE.BufferGeometry();
+    eg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(8 * 3 * 2), 3));
+    this.frustumEdges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: C.predict, transparent: true, opacity: 0.55 }));
+    this.scene.add(this.frustum, this.frustumEdges);
+    // soft glow sprite on the forecast point
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+    const x = cv.getContext("2d"), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: C.predict, transparent: true, opacity: 0.55, depthWrite: false }));
+    this.glow.scale.set(0.55, 0.55, 1);
+    this.scene.add(this.glow);
+  }
+
+  _placeFrustum(q) {
+    const apex = new THREE.Vector3(0, HEAD_Y, 0);
+    const f = forward(q), fwd = new THREE.Vector3(f[0], f[1], f[2]).normalize();
+    apex.addScaledVector(fwd, 0.9);
+    const centre = new THREE.Vector3(0, HEAD_Y, 0).addScaledVector(fwd, R);
+    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), fwd).normalize();
+    const up = new THREE.Vector3().crossVectors(fwd, right).normalize();
+    const hw = 0.34, hh = 0.21;
+    const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => centre.clone().addScaledVector(right, a * hw).addScaledVector(up, b * hh));
+    const pos = this.frustum.geometry.attributes.position;
+    [apex, ...corners].forEach((v, i) => pos.setXYZ(i, v.x, v.y, v.z));
+    pos.needsUpdate = true; this.frustum.geometry.computeBoundingSphere();
+    const e = this.frustumEdges.geometry.attributes.position, segs = [];
+    corners.forEach((cn, i) => { segs.push(apex, cn); segs.push(cn, corners[(i + 1) % 4]); });
+    segs.forEach((v, i) => e.setXYZ(i, v.x, v.y, v.z));
+    e.needsUpdate = true; this.frustumEdges.geometry.computeBoundingSphere();
+  }
+
+  setTheme(p) {
+    const dark = p.dark;
+    this.gridMat.color.set(dark ? 0x3b4a59 : C.grid); this.gridMat.opacity = dark ? 0.7 : 0.5;
+    const ink = new THREE.Color(p.ink);
+    this.mats.ink.color.copy(ink); this.rayMat.color.copy(ink); this.rayMat.opacity = dark ? 0.35 : 0.25;
+    this.mats.past.color.set(p.past);
+    [this.mats.predict.color, this.ring.material.color, this.frustum.material.color, this.frustumEdges.material.color, this.glow.material.color]
+      .forEach((col) => col.set(p.predict));
+    this.mats.cv.color.set(p.cv);
+    this.ground.material.opacity = dark ? 0.45 : 0.12;
+    this.hemi.intensity = dark ? 1.0 : 1.35;
+    this.renderer.toneMappingExposure = dark ? 0.95 : 1.05;
   }
 
   _tube(key, quats, radius, mat) {
@@ -162,6 +218,8 @@ export class HeroScene {
     this.predDot.position.copy(pe);
     this.ring.position.copy(pe);
     this.ring.lookAt(0, HEAD_Y, 0);
+    this.glow.position.copy(pe);
+    this._placeFrustum(forecast[forecast.length - 1]);
     this.truthDots.forEach((d, i) => {
       const q = truth && truth[i * 2 + 1];
       d.visible = !!q;

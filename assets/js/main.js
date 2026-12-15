@@ -1,30 +1,34 @@
 import { loadModel, constantVelocity, angleDeg } from "./model.js";
 import { SyntheticHead, PointerHead, Stream } from "./motion.js";
 import { LatencyView } from "./latency.js";
-import { InsideView } from "./inside.js";
+import { TaskFig, InvarianceFig, TokensFig, AttentionFig, ForecastFig, GainsFig } from "./method.js";
 import { scatter, horizon, regime, table } from "./charts.js";
+import { initThemeToggle, onTheme, palette } from "./theme.js";
 
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// ── visibility of each live section, so only what is on screen uses the CPU ──
+// ── visibility, so only what is on screen uses the CPU ──
 const visible = new Map();
-const io = new IntersectionObserver((es) => es.forEach((e) => visible.set(e.target.id, e.isIntersecting)), { rootMargin: "80px" });
-["top", "latency", "model"].forEach((id) => io.observe(document.getElementById(id)));
-const isVis = (id) => visible.get(id) !== false;
+const io = new IntersectionObserver((es) => es.forEach((e) => visible.set(e.target.id, e.isIntersecting)), { rootMargin: "120px" });
+["top", "latency", "fig-task", "fig-invariance", "fig-tokens", "fig-attention", "fig-forecast"].forEach((id) => io.observe(document.getElementById(id)));
+const isVis = (id) => visible.get(id) === true || (visible.get(id) === undefined && id === "top");
 
-// ── navigation ──
+// ── navigation and theme ──
 const nav = $("#nav");
 addEventListener("scroll", () => nav.classList.toggle("is-scrolled", scrollY > 10), { passive: true });
+initThemeToggle($("#theme-toggle"));
 
-// ── static parts first: charts, table, dots, copy button ──
+// ── static parts: charts, table, dots, copy button ──
 let xMeasure = "ms";
 const scatterHost = $("#chart-scatter");
-scatter(scatterHost, xMeasure);
-horizon($("#chart-horizon"));
-regime($("#chart-regime"));
+const drawCharts = () => { scatter(scatterHost, xMeasure); horizon($("#chart-horizon")); regime($("#chart-regime")); };
+drawCharts();
 table($("#results-table"));
 segmented(document.querySelector("[data-x]").parentElement, "x", (v) => { xMeasure = v; scatter(scatterHost, v); });
+let chartW = innerWidth;
+addEventListener("resize", () => { if (Math.abs(innerWidth - chartW) >= 40) { chartW = innerWidth; drawCharts(); } });
+onTheme(drawCharts);
 
 $("#copy-bib").addEventListener("click", async (e) => {
   const text = $("#bibtex").innerText;
@@ -33,12 +37,8 @@ $("#copy-bib").addEventListener("click", async (e) => {
   setTimeout(() => (e.target.textContent = "Copy BibTeX"), 1800);
 });
 
-drawDots($("#dots-canvas"));
-let chartW = innerWidth;
-addEventListener("resize", () => {
-  if (Math.abs(innerWidth - chartW) < 40) return;
-  chartW = innerWidth; scatter(scatterHost, xMeasure); horizon($("#chart-horizon")); regime($("#chart-regime"));
-});
+const dots = drawDots($("#dots-canvas"));
+onTheme(() => dots.redraw());
 
 function segmented(group, attr, onChange) {
   group.querySelectorAll(`[data-${attr}]`).forEach((b) => b.addEventListener("click", () => {
@@ -53,13 +53,12 @@ function segmented(group, attr, onChange) {
   try { model = await loadModel(); }
   catch (err) { $("#hero-timing").textContent = "The model could not be loaded, so the live demos are paused."; console.error(err); return; }
 
-  let HeroScene;
-  try { ({ HeroScene } = await import("./hero.js")); } catch (err) { console.error(err); }
-  const stage = $(".hero-stage");
   let hero = null;
-  try { hero = HeroScene ? new HeroScene($("#hero-canvas")) : null; }
+  try { const { HeroScene } = await import("./hero.js"); hero = new HeroScene($("#hero-canvas")); hero.setTheme(palette()); }
   catch (err) { console.error(err); }
+  const stage = $(".hero-stage");
   if (!hero) { stage.classList.add("no-webgl"); $("#hero-timing").textContent = "3D view unavailable in this browser; the other demos still run."; }
+  onTheme((p) => hero && hero.setTheme(p));
 
   // motion sources for the hero
   const synth = new Stream(new SyntheticHead(7), 20);
@@ -76,15 +75,14 @@ function segmented(group, attr, onChange) {
   const aim = (e) => {
     if (source !== "pointer") return;
     const r = $("#hero-canvas").getBoundingClientRect();
-    const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
-    pointerHead.setTarget((u - 0.5) * 2 * 1.05, (0.5 - v) * 2 * 0.5);
+    pointerHead.setTarget(((e.clientX - r.left) / r.width - 0.5) * 2.1, (0.5 - (e.clientY - r.top) / r.height) * 1.0);
   };
   $("#hero-canvas").addEventListener("pointermove", aim);
   $("#hero-canvas").addEventListener("pointerdown", aim);
 
   // rolling error at 200 ms: each forecast is checked against the sample that arrives 20 steps later
   const errs = {
-    pending: [], hpf: [], cv: [], count: 0,
+    pending: [], hpf: [], cv: [],
     reset() { this.pending = []; this.hpf = []; this.cv = []; },
     push(at, h, c) { this.pending.push({ at, h, c }); },
     resolve(stream, total) {
@@ -100,43 +98,59 @@ function segmented(group, attr, onChange) {
   const totals = { synthetic: 0, pointer: 0 };
   const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 
-  const latency = new LatencyView($("#latency-canvas"), $("#latency-readout"), model);
+  // latency viewer
+  const latency = new LatencyView($("#latency-canvas"), $("#latency-readout"), model, $("#latency-bars"));
   const range = $("#latency-range"), out = $("#latency-value");
   range.addEventListener("input", () => { out.textContent = `${range.value} ms`; latency.setLatency(+range.value); });
   segmented(document.querySelector("[data-pred]").parentElement, "pred", (v) => latency.setMode(v));
 
-  const inside = new InsideView($("#inside-canvas"), $("#inside-caption"));
-  const steps = [...document.querySelectorAll(".step")];
-  const stepIO = new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { steps.forEach((s) => s.classList.toggle("is-active", s === e.target)); inside.setStep(+e.target.dataset.step); }
-  }), { rootMargin: "-45% 0px -45% 0px" });
-  steps.forEach((s) => stepIO.observe(s));
-  steps[0].classList.add("is-active");
+  // method figures
+  const figs = {
+    task: new TaskFig($("#fig-task")), inv: new InvarianceFig($("#fig-invariance")), tokens: new TokensFig($("#fig-tokens")),
+    att: new AttentionFig($("#fig-attention")), fc: new ForecastFig($("#fig-forecast")), gains: new GainsFig($("#fig-gains")),
+  };
+  let yaw = 0, spin = !reduced, head = "all";
+  const yawRange = $("#yaw-range"), yawOut = $("#yaw-value"), spinBox = $("#yaw-spin");
+  spinBox.checked = spin;
+  yawRange.addEventListener("input", () => { yaw = +yawRange.value; yawOut.textContent = `${yaw}°`; spin = false; spinBox.checked = false; });
+  spinBox.addEventListener("change", () => { spin = spinBox.checked; });
+  segmented(document.querySelector("[data-head]").parentElement, "head", (v) => { head = v; });
+  const drawGains = (g) => figs.gains.draw(g);
+  let gains = null;
 
-  addEventListener("resize", () => { hero && hero.resize(); latency.resize(); inside.resize(); });
+  addEventListener("resize", () => { hero && hero.resize(); latency.resize(); Object.values(figs).forEach((f) => f.resize()); gains && drawGains(gains); });
+  onTheme(() => gains && drawGains(gains));
 
   const state = {};
-  let last = performance.now(), timing = [], lastText = 0, lastModel = 0;
+  let last = performance.now(), timing = [], lastText = 0, lastFig = 0;
   function frame(t) {
     const dt = (t - last) / 1000; last = t;
-    const heroOn = isVis("top"), insideOn = isVis("model");
+    const figOn = ["fig-task", "fig-invariance", "fig-tokens", "fig-attention", "fig-forecast"].some(isVis);
+    const heroOn = isVis("top");
     const stream = source === "synthetic" ? synth : steer;
-    if ((heroOn || insideOn) && !(reduced && source === "synthetic" && t - lastModel < 250)) {
+    if (heroOn || figOn) {
       totals[source] += stream.advance(reduced && source === "synthetic" ? 0 : dt);
       const ctx = stream.context(400);
       const t0 = performance.now();
       const result = model.predict(ctx);
       timing.push(performance.now() - t0); if (timing.length > 60) timing.shift();
-      lastModel = t;
       const cvf = constantVelocity(ctx);
       const truth = stream.future();
       Object.assign(state, { context: ctx, result, truth });
-      // absolute index of "now" in this stream
-      const nowAbs = totals[source] - stream.lead;
-      errs.push(nowAbs + 20, result.forecast[19], cvf[19]);
+      if (!gains) { gains = result.gains; drawGains(gains); }
+      errs.push(totals[source] - stream.lead + 20, result.forecast[19], cvf[19]);
       errs.resolve(stream, totals[source]);
       if (heroOn && hero) { hero.update(stream.past(60), result.forecast, truth, cvf); hero.render(t); }
-      if (insideOn) inside.draw(state);
+      // method figures at ~30 fps
+      if (figOn && t - lastFig > 33) {
+        lastFig = t;
+        if (spin) { yaw = (yaw + dt * 40) % 360; yawRange.value = Math.round(yaw / 5) * 5; yawOut.textContent = `${Math.round(yaw)}°`; }
+        if (isVis("fig-task")) figs.task.draw(state);
+        if (isVis("fig-invariance")) figs.inv.draw(state, yaw, $("#cap-invariance"));
+        if (isVis("fig-tokens")) figs.tokens.draw(state);
+        if (isVis("fig-attention")) figs.att.draw(state, head, $("#cap-attention"));
+        if (isVis("fig-forecast")) figs.fc.draw(state, $("#cap-forecast"));
+      }
       if (t - lastText > 400 && errs.hpf.length > 50) {
         lastText = t;
         $("#hero-error").textContent = `Error at 200 ms, last ${Math.round(errs.hpf.length / 60)} s: HeadPoseFormer ${mean(errs.hpf).toFixed(1)}°, constant velocity ${mean(errs.cv).toFixed(1)}°`;
@@ -153,15 +167,14 @@ function segmented(group, attr, onChange) {
 function drawDots(canvas) {
   const N = { train: 10677, val: 1357, test: 1330 };
   const total = N.train + N.val + N.test;
-  // deterministic shuffle, so splits are interleaved like a hash split
   const labels = new Uint8Array(total);
   labels.fill(0, 0, N.train); labels.fill(1, N.train, N.train + N.val); labels.fill(2, N.train + N.val);
   let seed = 2026;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let i = total - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [labels[i], labels[j]] = [labels[j], labels[i]]; }
-  const colors = ["#b7c3cf", "#3b75af", "#d64541"];
   let shown = 0, started = false;
   function render(upto) {
+    const p = palette(), colors = [p.train, p.val, p.test];
     const w = canvas.clientWidth, dpr = Math.min(devicePixelRatio, 2);
     const pitch = w > 900 ? 4.6 : w > 560 ? 4 : 3, cols = Math.floor(w / pitch), rows = Math.ceil(total / cols);
     canvas.style.height = `${rows * pitch}px`;
@@ -176,11 +189,12 @@ function drawDots(canvas) {
   render(0);
   const go = () => {
     if (started) return; started = true;
-    if (reduced) { render(total); return; }
+    if (reduced) { shown = total; render(total); return; }
     const t0 = performance.now();
     const tick = (t) => { shown = Math.min(total, Math.round(((t - t0) / 1400) * total)); render(shown); if (shown < total) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   };
   new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && go()), { threshold: 0.25 }).observe(canvas);
   addEventListener("resize", () => started && render(shown || total));
+  return { redraw: () => started && render(shown || total) };
 }

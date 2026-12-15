@@ -55,6 +55,22 @@ function linear(x, rows, nin, W, bias, nout) {             // W: [nout, nin] (Py
   return y;
 }
 
+// (L+1) orientations → L × 10 features: ω (3, scaled), tilt (3), speed (1), Δω (3)
+export function motionFeatures(seq) {
+  const L = seq.length - 1, raw = new Float64Array(L * N_FEAT);
+  for (let s = 0; s < L; s++) {
+    const w = angularVelocity(seq[s], seq[s + 1]).map((v) => v * VEL_SCALE);
+    const q = seq[s + 1];
+    const up = qmul(qmul(qconj(q), [0, 0, 1, 0]), q);
+    const o = s * N_FEAT;
+    raw[o] = w[0]; raw[o + 1] = w[1]; raw[o + 2] = w[2];
+    raw[o + 3] = up[1]; raw[o + 4] = up[2]; raw[o + 5] = up[3];
+    raw[o + 6] = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2] + 1e-8);
+    for (let k = 0; k < 3; k++) raw[o + 7 + k] = s === 0 ? 0 : (w[k] - raw[o - N_FEAT + k]) * 10;
+  }
+  return raw;
+}
+
 export async function loadModel(base = "assets/model/") {
   const [man, bin] = await Promise.all([
     fetch(base + "weights.json").then((r) => r.json()),
@@ -83,17 +99,7 @@ export class HeadPoseFormer {
     const L = seq.length - 1;                                // 99 feature steps
 
     // 1. heading-invariant features: ω (3, scaled), tilt (3), speed (1), Δω (3)
-    const raw = new Float64Array(L * N_FEAT);
-    for (let s = 0; s < L; s++) {
-      const w = angularVelocity(seq[s], seq[s + 1]).map((v) => v * VEL_SCALE);
-      const q = seq[s + 1];
-      const up = qmul(qmul(qconj(q), [0, 0, 1, 0]), q);
-      const o = s * N_FEAT;
-      raw[o] = w[0]; raw[o + 1] = w[1]; raw[o + 2] = w[2];
-      raw[o + 3] = up[1]; raw[o + 4] = up[2]; raw[o + 5] = up[3];
-      raw[o + 6] = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2] + 1e-8);
-      for (let k = 0; k < 3; k++) raw[o + 7 + k] = s === 0 ? 0 : (w[k] - raw[o - N_FEAT + k]) * 10;
-    }
+    const raw = motionFeatures(seq);
     const f = layerNorm(raw, N_FEAT, P["feat_norm.weight"], P["feat_norm.bias"], new Float64Array(L * N_FEAT));
 
     // 2. motion tokens: strided Conv1d over the newest 95 steps + recency embedding, plus the readout token
@@ -166,7 +172,7 @@ export class HeadPoseFormer {
       forecast.push(normalise(qmul(qLast, qexp([pv[0] + cv[0], pv[1] + cv[1], pv[2] + cv[2]]))));
       priorPoses.push(normalise(qmul(qLast, qexp(pv))));
     }
-    return { forecast, priorPoses, prior, correction, features: raw, normFeatures: f, tokens, attention };
+    return { forecast, priorPoses, prior, correction, features: raw, normFeatures: f, tokens, attention, gains: Array.from(P["cv_gain"]) };
   }
 }
 

@@ -12,8 +12,8 @@ for (let yaw = -180; yaw < 180; yaw += 20) {
 }
 
 export class LatencyView {
-  constructor(canvas, readout, model) {
-    this.canvas = canvas; this.ctx = canvas.getContext("2d"); this.readout = readout; this.model = model;
+  constructor(canvas, readout, model, bars) {
+    this.canvas = canvas; this.ctx = canvas.getContext("2d"); this.readout = readout; this.model = model; this.bars = bars;
     this.stream = new Stream(new SyntheticHead(21), 0, 800);
     this.total = 0;                                // absolute index of the newest sample
     this.history = [];                             // { at, hpf[20], cv[20] } forecasts made at sample `at`
@@ -83,7 +83,7 @@ export class LatencyView {
       }
       c.stroke();
     }
-    const r = 15 * this.dpr;
+    const r = Math.max(12, Math.min(22, W / this.dpr / 60)) * this.dpr;
     for (const d of RING_DIRS) {
       const a = proj(truth, d);
       if (!a) continue;
@@ -111,5 +111,10 @@ export class LatencyView {
       ? "No latency: the dots sit inside the rings."
       : `${names[this.mode]}: off by <b>${cur.toFixed(1)}°</b> now, <b>${m(sel).toFixed(1)}°</b> on average`;
     this.means = { none: m(this.err.none), cv: m(this.err.cv), hpf: m(this.err.hpf) };
+    if (this.bars) {
+      const top = Math.max(this.means.none, this.means.cv, this.means.hpf, 0.5);
+      this.bars.innerHTML = `<div class="head">Average misalignment, last 6 s</div>` + ["none", "cv", "hpf"].map((k) =>
+        `<div class="row${k === this.mode ? " is-sel" : ""}"><span>${names[k]}</span><span class="bar"><i style="width:${(100 * this.means[k] / top).toFixed(1)}%"></i></span><span class="val">${this.means[k].toFixed(1)}°</span></div>`).join("");
+    }
   }
 }
