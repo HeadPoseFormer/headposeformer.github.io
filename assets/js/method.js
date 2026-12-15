@@ -90,7 +90,7 @@ export class TaskFig extends Fig {
     const ticks = [[-4, "−4 s"], [-3, "−3 s"], [-2, "−2 s"], [-1, "−1 s"], [-0.5, "−0.5 s"], [0, "now"], [0.1, "+100 ms"], [0.2, "+200 ms"]];
     for (const [t, s] of ticks) { if (this.small && (t === -3 || t === -2 || t === 0.1)) continue; this.text(s, X(t), H - B + 22, { align: t === 0.2 ? "right" : "center" }); }
     // zero line and components
-    const n = ctx.length, cols = QCOL(p), names = ["w", "x", "y", "z"];
+    const n = ctx.length, cols = QCOL(p), names = ["w", "x", "y", "z"], ends = [];
     for (let k = 0; k < 4; k++) {
       const seg1 = [], seg2 = [];
       for (let i = 0; i < n; i++) { const t = (i - (n - 1)) / 100; (t <= -1 ? seg1 : seg2).push([X(t), Y(ctx[i][k])]); }
@@ -99,9 +99,16 @@ export class TaskFig extends Fig {
       const fut = [[X(0), Y(now[k])], ...fc.map((q, h) => [X((h + 1) / 100), Y(q[k])])];
       this.line(fut, p.predict, 2.6);
       tr.forEach((q, h) => { if (h % 2 === 1) this.dot(X((h + 1) / 100), Y(q[k]), 2.4, p.ink); });
-      this.text(names[k], X(0.2) + 6, Y(fc[19][k]) + 4, { color: cols[k], weight: 700 });
-      this.text(names[k], xa - 14, Y(ctx[0][k]) + 4, { color: alpha(cols[k], 0.7), weight: 700, align: "right" });
+      ends.push([names[k], cols[k], Y(fc[19][k]), Y(ctx[0][k])]);
     }
+    // component labels at both ends, nudged apart so they never overlap
+    const spread = (arr, idx) => {
+      const o = arr.map((e) => ({ e, y: e[idx] })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < o.length; i++) if (o[i].y - o[i - 1].y < 14) o[i].y = o[i - 1].y + 14;
+      return o;
+    };
+    spread(ends, 2).forEach(({ e, y }) => this.text(e[0], X(0.2) + 6, y + 4, { color: e[1], weight: 700 }));
+    spread(ends, 3).forEach(({ e, y }) => this.text(e[0], xa - 14, y + 4, { color: alpha(e[1], 0.75), weight: 700, align: "right" }));
     this.dot(X(0), Y(now[0]), 3.5, p.ink);
     done();
   }

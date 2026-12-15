@@ -29,7 +29,7 @@ const hideTip = (host) => tipFor(host).classList.remove("is-on");
 const LABELS = {
   "HeadPoseFormer": [12, -12, "start"], "HeadPoseFormer-200": [10, 18, "start"], "Large transformer (GRT-style)": [-12, 20, "end"],
   "GRU-128-200": [10, -10, "start"], "KalmanNet": [-10, -10, "end"], "QuaterNet (adapted)": [10, -8, "start"],
-  "MOUNT (adapted)": [10, 14, "start"], "Controlled residual (adapted)": [10, 4, "start"], "GRU": [-8, -9, "end"],
+  "MOUNT (adapted)": [8, -10, "start"], "Controlled residual (adapted)": [10, 4, "start"], "GRU": [-8, -9, "end"],
   "TCN": [-9, -8, "end"], "LSTM": [0, -12, "middle"], "SSM (S4D)": [9, 5, "start"],
 };
 const XMEASURE = {
@@ -86,7 +86,7 @@ function bindTips(host) {
 
 export function horizon(host) {
   pal();
-  const d = RESULTS.horizon, W = Math.max(330, host.clientWidth || 560), H = Math.round(Math.max(320, Math.min(440, W * 0.4))), L = 44, R = 118, T = 18, B = 48;
+  const d = RESULTS.horizon, W = Math.max(330, host.clientWidth || 560), H = Math.round(Math.max(320, Math.min(440, W * 0.4))), L = 44, R = 150, T = 18, B = 48;
   const series = [
     ["Constant velocity", BLUE, 2], ["Last orientation", LIGHT, 2], ["Damped velocity", INK, 2],
     ["HeadPoseFormer", RED, 3.5],

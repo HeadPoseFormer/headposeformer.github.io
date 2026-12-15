@@ -468,3 +468,15 @@ body, .band-method, .nav, .theme-toggle, .nav-code { transition: background-colo
   .chart .draw { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
   .chart .grow { transform: none !important; }
 }
+
+/* hero title always fits its column: sized from the column width, not the window */
+.hero-text { container-type: inline-size; }
+h1 { font-size: clamp(42px, 15cqi, 124px); white-space: nowrap; }
+@keyframes wipe { from { clip-path: inset(-15% 100% -15% -2%); } to { clip-path: inset(-15% -4% -15% -2%); } }
+@media (max-width: 560px) {
+  .fig-tools .seg-btn { padding: 0 9px; font-size: 12.5px; }
+  .fig-tools .seg { overflow: visible; }
+}
+@media (max-width: 1180px) and (min-width: 1001px) {
+  .hero { grid-template-columns: minmax(360px, 5fr) 6fr; }
+}
