@@ -50,6 +50,18 @@
   </nav>
 </header>
 
+<nav class="rail" id="rail" aria-label="Method chapters">
+  <div class="rail-track"><i class="rail-fill" id="rail-fill"></i></div>
+  <ol>
+    <li><a href="#ch1" data-ch="ch1"><b>1</b><span>The task</span></a></li>
+    <li><a href="#ch2" data-ch="ch2"><b>2</b><span>Heading invariance</span></a></li>
+    <li><a href="#ch3" data-ch="ch3"><b>3</b><span>Motion tokens</span></a></li>
+    <li><a href="#ch4" data-ch="ch4"><b>4</b><span>Attention</span></a></li>
+    <li><a href="#ch5" data-ch="ch5"><b>5</b><span>Momentum and correction</span></a></li>
+    <li><a href="#ch6" data-ch="ch6"><b>6</b><span>Training and testing</span></a></li>
+  </ol>
+</nav>
+
 <main id="main">
 <section class="hero" id="top">
   <div class="hero-text">
@@ -140,7 +152,7 @@
       </div>
     </div>
 
-    <article class="chapter" aria-labelledby="ch1">
+    <article class="chapter reveal" aria-labelledby="ch1">
       <div class="ch-head">
         <span class="ch-num" aria-hidden="true">1</span>
         <h3 id="ch1">The task: four seconds in, 200 ms out</h3>
@@ -155,7 +167,7 @@
       </figure>
     </article>
 
-    <article class="chapter" aria-labelledby="ch2">
+    <article class="chapter reveal" aria-labelledby="ch2">
       <div class="ch-head">
         <span class="ch-num" aria-hidden="true">2</span>
         <h3 id="ch2">Describe motion, not direction</h3>
@@ -177,7 +189,7 @@
       </figure>
     </article>
 
-    <article class="chapter" aria-labelledby="ch3">
+    <article class="chapter reveal" aria-labelledby="ch3">
       <div class="ch-head">
         <span class="ch-num" aria-hidden="true">3</span>
         <h3 id="ch3">Group the steps into 50 ms tokens</h3>
@@ -192,7 +204,7 @@
       </figure>
     </article>
 
-    <article class="chapter" aria-labelledby="ch4">
+    <article class="chapter reveal" aria-labelledby="ch4">
       <div class="ch-head">
         <span class="ch-num" aria-hidden="true">4</span>
         <h3 id="ch4">Let the newest moment look back</h3>
@@ -216,7 +228,7 @@
       </figure>
     </article>
 
-    <article class="chapter" aria-labelledby="ch5">
+    <article class="chapter reveal" aria-labelledby="ch5">
       <div class="ch-head">
         <span class="ch-num" aria-hidden="true">5</span>
         <h3 id="ch5">Start from momentum, then correct it</h3>
@@ -237,7 +249,7 @@
       </figure>
     </article>
 
-    <article class="chapter" aria-labelledby="ch6">
+    <article class="chapter reveal" aria-labelledby="ch6">
       <div class="ch-head">
         <span class="ch-num" aria-hidden="true">6</span>
         <h3 id="ch6">Train on some players, test on others</h3>
@@ -247,7 +259,7 @@
         <p>The optimiser is AdamW (learning rate 10<sup>−3</sup>, weight decay 10<sup>−4</sup>) with a one-cycle schedule, batch 256 and gradient clipping, for up to 40,000 steps with early stopping on validation error. The best checkpoint is exported as one stateless ONNX graph and scored once on the test players.</p>
       </div>
       <figure class="fig">
-        <ol class="flow" aria-label="Training and evaluation pipeline">
+        <ol class="flow reveal" aria-label="Training and evaluation pipeline">
           <li><b>13,364 players</b><span>split by a hash of the player ID, 80 / 10 / 10</span></li>
           <li><b>Random windows</b><span>100 orientations in, 20 out, from training players</span></li>
           <li><b>Angle loss</b><span>θ<sub>200 ms</sub> + 0.1 × mean θ over 20 steps</span></li>
@@ -312,9 +324,9 @@
       <h2 id="challenge-h">Then tested where we couldn't see</h2>
       <p>The organisers ran the submitted model on their own hidden recordings, collected outside BOXRR-23, and timed it on a Qualcomm neural processing unit. It scored within 0.13° of our own test result.</p>
     </div>
-    <dl class="spec">
-      <div><dt>Error on hidden data</dt><dd>4.65°</dd></div>
-      <div><dt>Time per window on the NPU</dt><dd>1.2 ms</dd></div>
+    <dl class="spec reveal">
+      <div><dt>Error on hidden data</dt><dd data-count="4.65" data-dec="2" data-unit="°">4.65°</dd></div>
+      <div><dt>Time per window on the NPU</dt><dd data-count="1.2" data-dec="1" data-unit=" ms">1.2 ms</dd></div>
       <div><dt>Overall ranking</dt><dd>2nd</dd></div>
       <div><dt>Innovation ranking</dt><dd>Joint 1st</dd></div>
     </dl>

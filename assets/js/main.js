@@ -38,6 +38,42 @@ $("#copy-bib").addEventListener("click", async (e) => {
 });
 
 const dots = drawDots($("#dots-canvas"));
+
+// ── scroll-triggered motion ──
+const once = (els, threshold, fn) => {
+  const o = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { fn(e.target); o.unobserve(e.target); } }), { threshold });
+  els.forEach((el) => o.observe(el));
+};
+once(document.querySelectorAll(".reveal"), 0.18, (el) => el.classList.add("is-in"));
+once(document.querySelectorAll(".chart"), 0.3, (el) => { el.classList.add("is-in"); setTimeout(() => el.classList.add("played"), reduced ? 0 : 3400); });
+once(document.querySelectorAll("[data-count]"), 0.5, (el) => {
+  if (reduced) return;
+  const to = +el.dataset.count, dec = +el.dataset.dec, unit = el.dataset.unit, t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / 1300), v = to * (1 - Math.pow(1 - k, 4));
+    el.textContent = `${v.toFixed(dec)}${unit}`;
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
+
+// chapter rail: shown beside the method section, follows the chapter you are reading
+(function rail() {
+  const railEl = $("#rail"), fill = $("#rail-fill"), section = $("#model");
+  const links = [...railEl.querySelectorAll("a")];
+  new IntersectionObserver((es) => es.forEach((e) => railEl.classList.toggle("is-on", e.isIntersecting)), { rootMargin: "-30% 0px -30% 0px" }).observe(section);
+  const heads = links.map((a) => document.getElementById(a.dataset.ch).closest(".chapter"));
+  const update = () => {
+    const r = section.getBoundingClientRect(), mid = innerHeight * 0.5;
+    const k = Math.max(0, Math.min(1, (mid - r.top) / r.height));
+    fill.style.height = `${(k * 100).toFixed(1)}%`;
+    let active = 0;
+    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < mid) active = i; });
+    links.forEach((a, i) => { a.classList.toggle("is-active", i === active && k > 0 && k < 1); a.classList.toggle("is-done", i < active); });
+  };
+  addEventListener("scroll", update, { passive: true });
+  update();
+})();
 onTheme(() => dots.redraw());
 
 function segmented(group, attr, onChange) {
@@ -109,6 +145,9 @@ function segmented(group, attr, onChange) {
     task: new TaskFig($("#fig-task")), inv: new InvarianceFig($("#fig-invariance")), tokens: new TokensFig($("#fig-tokens")),
     att: new AttentionFig($("#fig-attention")), fc: new ForecastFig($("#fig-forecast")), gains: new GainsFig($("#fig-gains")),
   };
+  const figByCanvas = new Map(Object.values(figs).map((f) => [f.canvas, f]));
+  once([...figByCanvas.keys()], 0.35, (el) => figByCanvas.get(el).start());
+  io.observe($("#fig-gains"));
   let yaw = 0, spin = !reduced, head = "all";
   const yawRange = $("#yaw-range"), yawOut = $("#yaw-value"), spinBox = $("#yaw-spin");
   spinBox.checked = spin;
@@ -125,7 +164,7 @@ function segmented(group, attr, onChange) {
   let last = performance.now(), timing = [], lastText = 0, lastFig = 0;
   function frame(t) {
     const dt = (t - last) / 1000; last = t;
-    const figOn = ["fig-task", "fig-invariance", "fig-tokens", "fig-attention", "fig-forecast"].some(isVis);
+    const figOn = ["fig-task", "fig-invariance", "fig-tokens", "fig-attention", "fig-forecast", "fig-gains"].some(isVis);
     const heroOn = isVis("top");
     const stream = source === "synthetic" ? synth : steer;
     if (heroOn || figOn) {
@@ -150,6 +189,7 @@ function segmented(group, attr, onChange) {
         if (isVis("fig-tokens")) figs.tokens.draw(state);
         if (isVis("fig-attention")) figs.att.draw(state, head, $("#cap-attention"));
         if (isVis("fig-forecast")) figs.fc.draw(state, $("#cap-forecast"));
+        if (isVis("fig-gains") && gains && figs.gains.animating()) drawGains(gains);
       }
       if (t - lastText > 400 && errs.hpf.length > 50) {
         lastText = t;

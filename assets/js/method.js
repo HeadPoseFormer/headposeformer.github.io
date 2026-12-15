@@ -12,8 +12,26 @@ const GROUPS = [
 ];
 const QCOL = (p) => [p.ink, p.cv, p.fOmega, p.fAcc];
 
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+export const seg = (p, a, b) => clamp01((p - a) / (b - a));
+
 class Fig {
-  constructor(canvas) { this.canvas = canvas; this.c = canvas.getContext("2d"); this.resize(); }
+  constructor(canvas) { this.canvas = canvas; this.c = canvas.getContext("2d"); this.t0 = null; this.resize(); }
+  // build-in animation: starts once the figure is well inside the viewport
+  start() { if (this.t0 == null) this.t0 = performance.now(); }
+  prog(dur) { if (REDUCED) return 1; if (this.t0 == null) return 0; return ease((performance.now() - this.t0) / dur); }
+  animating() { return !REDUCED && (this.t0 == null || performance.now() - this.t0 < 4000); }
+  sweep(p, x0 = 0) {
+    // clip everything to the left of a moving front, and draw the front as a thin scan line
+    const c = this.c, x = x0 + (this.W - x0) * p;
+    c.save(); c.beginPath(); c.rect(0, 0, x, this.H); c.clip();
+    return () => {
+      c.restore();
+      if (p > 0 && p < 1) { this.line([[x, 8], [x, this.H - 8]], alpha(this.p.predict, 0.7 * (1 - p) + 0.2), 2); }
+    };
+  }
   resize() {
     const r = this.canvas.getBoundingClientRect(); this.dpr = Math.min(devicePixelRatio, 2);
     this.W = r.width; this.H = r.height;
@@ -42,6 +60,7 @@ const align = (qs, ref) => qs.map((q) => (q[0] * ref[0] + q[1] * ref[1] + q[2] *
 export class TaskFig extends Fig {
   draw(st) {
     const c = this.begin(), p = this.p, W = this.W, H = this.H;
+    const done = this.sweep(this.prog(1900));
     const ctx = align(st.context, st.context[st.context.length - 1]);
     const now = ctx[ctx.length - 1];
     const fc = align(st.result.forecast, now), tr = align(st.truth || [], now);
@@ -84,6 +103,7 @@ export class TaskFig extends Fig {
       this.text(names[k], xa - 14, Y(ctx[0][k]) + 4, { color: alpha(cols[k], 0.7), weight: 700, align: "right" });
     }
     this.dot(X(0), Y(now[0]), 3.5, p.ink);
+    done();
   }
 }
 
@@ -100,6 +120,7 @@ export class InvarianceFig extends Fig {
     for (let i = 0; i < 100; i++) for (let k = 0; k < 4; k++) dQ = Math.max(dQ, Math.abs(A[i][k] - B[i][k]));
     for (let i = 0; i < fBase.length; i++) dF = Math.max(dF, Math.abs(fBase[i] - fTurn[i]));
     const small = this.small, T = 46, Bm = 34;
+    const done = this.sweep(this.prog(1700));
     const compassW = small ? 0 : Math.min(230, W * 0.2);
     const gap = 30, plotW = (W - compassW - gap * (small ? 1 : 2) - 60) / 2;
     let x1 = 34 + compassW + (small ? 0 : gap + 20), x2 = x1 + plotW + gap, pw = plotW;
@@ -150,6 +171,7 @@ export class InvarianceFig extends Fig {
       });
     });
     this.text(dF < 1e-9 ? "largest change: 0 (rounding only)" : `largest change: ${dF.toFixed(4)}`, x2 + pw, H - 10, { align: "right", weight: 650, color: p.ink });
+    done();
     if (caption) caption.textContent = `Facing ${Math.round(yawDeg)}°: the raw quaternions change by up to ${dQ.toFixed(2)}, the features ${dF < 1e-9 ? "not at all, apart from floating-point rounding" : `by at most ${dF.toFixed(4)}`}. Dashed lines are the same motion facing 0°.`;
   }
 }
@@ -159,12 +181,13 @@ export class TokensFig extends Fig {
   draw(st) {
     const c = this.begin(), p = this.p, W = this.W, H = this.H, r = st.result;
     const F = r.normFeatures, L = F.length / 10, T = r.tokens;
+    const P = this.prog(2800), a = seg(P, 0, 0.35), pb = seg(P, 0.3, 0.45), b = seg(P, 0.4, 0.65), cph = seg(P, 0.55, 1);
     const x0 = this.small ? 34 : 120, x1 = W - 20, colW = (x1 - x0) / L;
     const topY = 34, rowH = this.small ? 7 : 11, stripH = rowH * 10;
     this.text("Ten features for each of the 99 steps", x0, 22, { weight: 650, color: p.ink, size: 14 });
     // feature strip: group colour, intensity by |normalised value|
     GROUPS.forEach((g) => g.idx.forEach((i) => {
-      for (let s = 0; s < L; s++) {
+      for (let s = 0; s < Math.ceil(L * a); s++) {
         const v = Math.min(1, Math.abs(F[s * 10 + i]) / 2.2);
         c.fillStyle = alpha(p[g.key], 0.08 + 0.92 * v);
         c.fillRect(x0 + s * colW, topY + i * rowH, Math.max(1, colW - 0.6), rowH - 1);
@@ -174,7 +197,7 @@ export class TokensFig extends Fig {
     // patches
     const py = topY + stripH + 10, start = L - 19 * 5;
     c.fillStyle = alpha(p.muted, 0.18); c.fillRect(x0, topY - 2, start * colW, stripH + 4);
-    for (let j = 0; j < 19; j++) {
+    for (let j = 0; j < Math.ceil(19 * pb); j++) {
       const a = x0 + (start + j * 5) * colW + 1, b = x0 + (start + j * 5 + 5) * colW - 1;
       this.line([[a, py], [a, py + 6], [b, py + 6], [b, py]], p.muted, 1.2);
     }
@@ -184,7 +207,7 @@ export class TokensFig extends Fig {
     const tw = (x1 - x0 - gapR) / 20;
     let m = 0; for (let i = 0; i < T.length; i++) m = Math.max(m, Math.abs(T[i]));
     // connectors from each patch to its token
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; j < Math.ceil(20 * b); j++) {
       const tx = x0 + j * tw + (j === 19 ? gapR : 0) + tw / 2;
       const sx = j === 19 ? x0 + (L - 0.5) * colW : x0 + (start + j * 5 + 2.5) * colW;
       const sy = j === 19 ? topY + stripH + 2 : py + 6;
@@ -192,8 +215,9 @@ export class TokensFig extends Fig {
       c.beginPath(); c.moveTo(sx, sy); c.bezierCurveTo(sx, (sy + ty) / 2, tx, (sy + ty) / 2, tx, ty - 4); c.stroke();
     }
     const ch = th / 64;
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; j < Math.ceil(20 * cph); j++) {
       const x = x0 + j * tw + (j === 19 ? gapR : 0);
+      c.globalAlpha = clamp01(20 * cph - j);
       for (let k = 0; k < 64; k++) {
         const v = Math.max(-1, Math.min(1, T[j * 64 + k] / m)), a = Math.pow(Math.abs(v), 0.7);
         c.fillStyle = v >= 0 ? alpha(p.tokenPos, a) : alpha(p.tokenNeg, a);
@@ -201,6 +225,7 @@ export class TokensFig extends Fig {
       }
       c.strokeStyle = j === 19 ? p.cv : alpha(p.muted, 0.35); c.lineWidth = j === 19 ? 2 : 1;
       c.strokeRect(x + 0.5, ty - 0.5, tw - 2, th + 1);
+      c.globalAlpha = 1;
     }
     this.text(this.small ? "19 tokens" : "19 motion tokens, 64 numbers each", x0, H - 10, { weight: 650, color: p.ink });
     this.text("readout", x1, H - 10, { weight: 700, color: p.cv, align: "right" });
@@ -218,7 +243,9 @@ export class AttentionFig extends Fig {
     const x0 = this.small ? 18 : 110, x1 = W - (this.small ? 30 : 60), rowH = (H - 40) / 3;
     const xs = (j) => x0 + (j / 19) * (x1 - x0);
     let newest = 0;
+    const P = this.prog(2400);
     for (let b = 0; b < 3; b++) {
+      const rp = seg(P, b * 0.15, b * 0.15 + 0.7);
       const att = head === "all" ? A[b][0].map((_, j) => (A[b][0][j] + A[b][1][j] + A[b][2][j] + A[b][3][j]) / 4) : A[b][+head];
       const y = 18 + rowH * (b + 1) - 30, maxH = rowH - 46;
       if (!this.small) this.text(`Block ${b + 1}`, 14, y + 4, { weight: 700, color: p.ink, size: 14 });
@@ -226,6 +253,7 @@ export class AttentionFig extends Fig {
       this.line([[x0, y], [x1, y]], p.rule, 1.5);
       const mx = Math.max(...att.slice(0, 19), 0.05);
       for (let j = 0; j < 19; j++) {
+        if (j < 19 * (1 - rp)) { this.dot(xs(j), y, 2.5, alpha(p.muted, 0.4)); continue; }
         const w = att[j], x = xs(j), h = Math.min(maxH, 18 + (x1 - x) * 0.32);
         const k = w / mx;
         c.strokeStyle = alpha(j >= 16 ? p.predict : p.cv, 0.15 + 0.85 * k);
@@ -259,6 +287,8 @@ export class ForecastFig extends Fig {
     const pts = [...past.map(rel), ...r.forecast.map(rel), ...r.priorPoses.map(rel), ...(st.truth || []).map(rel)];
     let span = 5; for (const [a, b] of pts) span = Math.max(span, Math.abs(a) * 2.4, Math.abs(b) * 2.4 * (W / H));
     const sc = (W - 40) / span, cx = W / 2, cy = H / 2 + 14, P = ([a, b]) => [cx + a * sc, cy - b * sc];
+    const rv = this.prog(1500);
+    c.save(); c.beginPath(); c.arc(cx, cy, Math.max(1, Math.hypot(W, H) * rv), 0, 6.2832); c.clip();
     const step = span > 40 ? 10 : span > 16 ? 5 : span > 7 ? 2 : 1;
     for (let g = -Math.ceil(span / step) * step; g <= span; g += step) {
       const x = cx + g * sc, y = cy - g * sc;
@@ -281,6 +311,7 @@ export class ForecastFig extends Fig {
       c.fillStyle = col; c.fillRect(x, y - 5, 16, 4); this.text(t, x + 22, y, { color: p.ink, size: 12.5, weight: 600 });
     });
     this.text(`grid: ${step}° of yaw and pitch`, 16, H - 10, { size: 12 });
+    c.restore();
     if (caption && st.truth && st.truth.length === 20) {
       const a = angleDeg(r.priorPoses[19], st.truth[19]), b = angleDeg(r.forecast[19], st.truth[19]);
       caption.textContent = `Where the head points, around its current direction. At 200 ms the velocity prior alone is ${a.toFixed(1)}° off; with the learned correction, ${b.toFixed(1)}°.`;
@@ -298,14 +329,17 @@ export class GainsFig extends Fig {
     [1, 5, 10, 15, 20].forEach((h) => this.text(`${h * 10}`, X(h), H - B + 20, { align: "center", size: 11.5 }));
     this.text("Horizon (ms)", (L + W - R) / 2, H - 10, { align: "center", size: 12.5 });
     this.text("Gain on the latest angular velocity", L, 22, { weight: 650, color: p.ink, size: 13.5 });
-    this.line([[X(1), Y(0.01)], [X(20), Y(0.2)]], p.cv, 2.2, [7, 6]);
+    const P = this.prog(2000), n = Math.max(1, Math.round(20 * seg(P, 0.15, 1)));
+    const cvEnd = 1 + 19 * seg(P, 0, 0.6);
+    this.line([[X(1), Y(0.01)], [X(cvEnd), Y(0.01 * cvEnd)]], p.cv, 2.2, [7, 6]);
     this.text("constant velocity", X(14), Y(0.14) - 10, { color: p.cv, weight: 650, align: "right", size: 12.5 });
-    const pts = gains.map((g, i) => [X(i + 1), Y(g)]);
+    const pts = gains.slice(0, n).map((g, i) => [X(i + 1), Y(g)]);
     c.fillStyle = alpha(p.predict, 0.12);
-    c.beginPath(); c.moveTo(X(1), Y(0)); pts.forEach((q) => c.lineTo(q[0], q[1])); c.lineTo(X(20), Y(0)); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(X(1), Y(0)); pts.forEach((q) => c.lineTo(q[0], q[1])); c.lineTo(X(n), Y(0)); c.closePath(); c.fill();
     this.line(pts, p.predict, 3);
     pts.forEach(([x, y]) => this.dot(x, y, 3.2, p.predict));
     const top = Math.max(...gains);
+    if (n < 20) return;
     this.text(`learned: levels off at ${top.toFixed(3)} s`, X(20), Y(top) - 12, { color: p.predict, weight: 700, align: "right", size: 12.5 });
   }
 }

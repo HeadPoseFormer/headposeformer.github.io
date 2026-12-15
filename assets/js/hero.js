@@ -232,7 +232,11 @@ export class HeroScene {
 
   render(t) {
     // slow camera drift so the scene never looks frozen
-    const cam = this.camBase.clone();
+    // entrance: the camera glides in from further away and higher up
+    if (this.t0 == null) this.t0 = t;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const k = reduced ? 1 : 1 - Math.pow(1 - Math.min(1, (t - this.t0) / 2600), 3);
+    const cam = this.camBase.clone().add(new THREE.Vector3(-2.2, 1.6, -4.5).multiplyScalar(1 - k));
     cam.x += Math.sin(t * 0.00011) * 0.35;
     cam.y += Math.sin(t * 0.00017) * 0.12;
     this.camera.position.copy(cam);

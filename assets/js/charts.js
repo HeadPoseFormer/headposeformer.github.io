@@ -59,17 +59,17 @@ export function scatter(host, measure = "ms") {
     s += `<text x="${W - R}" y="${y - 7}" text-anchor="end" font-size="13" fill="${MUTED}">${b.name[0].toUpperCase() + b.name.slice(1)}, ${b.err.toFixed(2)}°</text>`;
   }
   const models = [...RESULTS.models].sort((a, b) => (a.name === "HeadPoseFormer") - (b.name === "HeadPoseFormer"));
-  for (const m of models) {
+  models.forEach((m, k) => {
     const x = lx(m[M.key]), y = ly(m.err), hpf = m.name === "HeadPoseFormer", v200 = m.name === "HeadPoseFormer-200";
     const [dx, dy, anchor] = LABELS[m.name] || [10, 4, "start"];
     const col = hpf ? RED : v200 ? (palette().dark ? "#b4605a" : "#e58c88") : DOT;
     const tip = `<b>${esc(m.name)}</b><br>${m.err.toFixed(3)}° at 200 ms<br>${fmt(m.params)} parameters, ${short(m.macs)} MACs<br>${m.ms.toFixed(2)} ms per forecast`;
-    s += `<g class="pt" tabindex="0" data-x="${x}" data-y="${y}" data-tip="${esc(tip).replace(/"/g, "&quot;")}" aria-label="${esc(m.name)}: ${m.err.toFixed(2)} degrees, ${M.f(m[M.key])}">`;
-    if (hpf) s += `<circle cx="${x}" cy="${y}" r="17" fill="${RED}" opacity="0.14"/>`;
+    s += `<g class="pt${hpf ? " pt-hpf" : ""}" style="--i:${k}" tabindex="0" data-x="${x}" data-y="${y}" data-tip="${esc(tip).replace(/"/g, "&quot;")}" aria-label="${esc(m.name)}: ${m.err.toFixed(2)} degrees, ${M.f(m[M.key])}">`;
+    if (hpf) s += `<circle class="halo" cx="${x}" cy="${y}" r="17" fill="${RED}" opacity="0.14"/>`;
     s += `<circle cx="${x}" cy="${y}" r="${hpf ? 8.5 : 6}" fill="${col}" style="stroke: var(--paper)" stroke-width="2"/>`;
     if (!narrow || hpf || m.name.startsWith("Large")) s += `<text x="${x + dx}" y="${y + dy}" text-anchor="${anchor}" font-size="${hpf ? 16 : 13}" font-weight="${hpf ? 700 : 500}" fill="${hpf ? RED : INK}">${esc(narrow && !hpf ? "Large transformer" : m.name)}</text>`;
     s += "</g>";
-  }
+  });
   s += "</svg>";
   host.innerHTML = s;
   bindTips(host);
@@ -99,7 +99,7 @@ export function horizon(host) {
   const ends = [];
   for (const [name, col, w] of series) {
     const pts = d.ms.map((ms, i) => `${lx(ms).toFixed(1)},${ly(d[name][i]).toFixed(1)}`).join(" ");
-    s += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<polyline class="draw" style="--i:${ends.length}" pathLength="1" points="${pts}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
     ends.push([name, col, ly(d[name][19]), d[name][19]]);
   }
   // end labels, nudged apart
@@ -133,7 +133,7 @@ export function regime(host) {
   for (let v = 0; v <= 18; v += 3) s += `<line x1="${L}" x2="${W - R}" y1="${ly(v)}" y2="${ly(v)}" stroke="${GRID}"/><text x="${L - 8}" y="${ly(v) + 4}" text-anchor="end" font-size="13" fill="${MUTED}">${v}°</text>`;
   g.forEach((r, i) => {
     const cx = L + gw * (i + 0.5), imp = Math.round((1 - r.hpf / r.damped) * 100);
-    const bar = (x, v, col, name) => `<rect x="${x}" y="${ly(v)}" width="${bw}" height="${ly(0) - ly(v)}" rx="3" fill="${col}"><title>${name}: ${v.toFixed(2)}°</title></rect>`;
+    const bar = (x, v, col, name) => `<rect class="grow" style="--i:${i}" x="${x}" y="${ly(v)}" width="${bw}" height="${ly(0) - ly(v)}" rx="3" fill="${col}"><title>${name}: ${v.toFixed(2)}°</title></rect>`;
     s += bar(cx - bw - 2, r.damped, (palette().dark ? "#4d5d6e" : "#9aa7b4"), "Damped velocity") + bar(cx + 2, r.hpf, RED, "HeadPoseFormer");
     s += `<text x="${cx - bw / 2 - 2}" y="${ly(r.damped) - 6}" text-anchor="middle" font-size="12.5" fill="${MUTED}">${r.damped.toFixed(1)}</text>`;
     s += `<text x="${cx + bw / 2 + 2}" y="${ly(r.hpf) - 6}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${RED}">${r.hpf.toFixed(1)}</text>`;
